@@ -13,6 +13,7 @@ const PORT = Number(process.env.EKKO_PORT || 7777);
 const URL = `http://localhost:${PORT}`;
 const RESTART_CODE = 75;
 const atStartup = process.argv.includes('--startup');
+const afterUpdate = process.argv.includes('--actualizado');
 fs.mkdirSync(LOGS, { recursive: true });
 
 // registro en data/logs/ekko.log (se reinicia al pasar de 5 MB)
@@ -47,7 +48,13 @@ function start() {
     opened = true;
     // se abre el panel apenas el servidor responde
     const t0 = Date.now();
-    const wait = async () => { if (await alive()) return openPanel(); if (Date.now() - t0 < 30000) setTimeout(wait, 500); };
+    const panelOpen = () => new Promise((res) => {
+      const r = http.get(URL + '/api/panel', { timeout: 1500 }, (s) => { let b = ''; s.on('data', (d) => (b += d)); s.on('end', () => { try { res(JSON.parse(b).local > 0); } catch { res(false); } }); });
+      r.on('error', () => res(false)); r.on('timeout', () => { r.destroy(); res(false); });
+    });
+    // después de una actualización el panel que estaba abierto se reconecta solo: se espera un poco antes de abrir otro
+    const show = async () => { if (afterUpdate) { await new Promise((r) => setTimeout(r, 12000)); if (await panelOpen()) return log('EKKO actualizado.'); } openPanel(); };
+    const wait = async () => { if (await alive()) return show(); if (Date.now() - t0 < 30000) setTimeout(wait, 500); };
     setTimeout(wait, 500);
   }
   child.on('exit', (code, signal) => {

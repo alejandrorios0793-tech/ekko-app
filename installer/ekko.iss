@@ -57,6 +57,8 @@ Name: "{userstartup}\EKKO"; Filename: "{app}\EKKO.exe"; Parameters: "--startup";
 
 [Run]
 Filename: "{app}\EKKO.exe"; Description: "Abrir EKKO ahora"; Flags: nowait postinstall skipifsilent
+; actualización desde el botón de EKKO (/RELANZAR=1): se vuelve a abrir solo
+Filename: "{app}\EKKO.exe"; Parameters: "--actualizado"; Flags: nowait; Check: Relanzar
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process -Filter \""Name='node.exe'\"" | Where-Object {{ $_.ExecutablePath -eq '{app}\runtime\node.exe' } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }"""; Flags: runhidden; RunOnceId: "StopEkko"
@@ -65,6 +67,11 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 Type: files; Name: "{userstartup}\EKKO.lnk"
 
 [Code]
+function Relanzar: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relanzar|0}') = '1');
+end;
+
 // Antes de instalar o actualizar se cierra EKKO si está abierto (solo el Node de EKKO, nada más)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var

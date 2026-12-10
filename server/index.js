@@ -22,6 +22,7 @@ import { snapshot } from './snapshot.js';
 import { marksState, addMark, attachRecording, updateMark, deleteMark, getMark, duration as videoDuration, preview as clipPreview, makeClip, windowOf } from './clips.js';
 import { lookup, versions as bibleVersions, versionNames as bibleNames, defaultVersion as bibleDefault, ownBibles, addBible, removeBible, books, chapter, offline as bibleOffline, offlineVersions, downloadVersion } from './bible.js';
 import { chatWait as ytChatWait, isQuotaError, yt, ytState, connect as ytConnect, disconnect as ytDisconnect, setTitle as ytSetTitle, ensureStream as ytEnsureStream, ensureBroadcast as ytEnsureBroadcast, transition as ytTransition, finishBroadcast as ytFinishBroadcast, setThumbnail as ytSetThumbnail, currentBroadcastId as ytCurrentId, chat as ytChat, chatPoll as ytChatPoll, chatReset as ytChatReset } from './youtube.js';
+import { updateState, startUpdateChecks, checkNow as updateCheck, install as updateInstall } from './update.js';
 import { findObs, obsRunning, launchObs, startWithWindows, setStartWithWindows, desktopShortcut, hasDesktopShortcut, makeBackup, stageRestore, supervised, RESTART_CODE } from './system.js';
 
 const PORT = Number(process.env.EKKO_PORT || 7777);
@@ -481,6 +482,12 @@ app.get('/api/wake', async (req, res) => {
   res.json({ ok: true, obsOpened });
 });
 
+// Después de actualizar: el supervisor pregunta si ya hay un panel abierto en este computador antes de abrir otro
+app.get('/api/panel', (req, res) => {
+  if (!isLocalReq(req)) return res.status(403).end();
+  res.json({ local: [...controls].filter((w) => w.local && w.readyState === 1).length });
+});
+
 // ---------------------------------------------------------------- miniatura automática para YouTube
 function thumbData() {
   const c = cfg();
@@ -529,6 +536,22 @@ async function makeThumbnail(kind = 'thumb') {
 app.get('/api/thumbnail.png', async (req, res) => {
   if (!(authorized(req) || req.query.token === tokenFor(cfg().security.pin))) return res.status(401).end();
   try { const png = await makeThumbnail(); res.set('cache-control', 'no-store').type('png').send(png); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// foto del momento: la imagen que sale al aire, del tamaño completo de OBS (sin la compresión de YouTube).
+// Queda guardada en el computador (Imágenes\EKKO) y se devuelve para guardarla también en el celular.
+const PHOTO_DIR = path.join(os.homedir(), 'Pictures', 'EKKO');
+app.post('/api/foto.png', async (req, res) => {
+  if (!(authorized(req) || req.query.token === tokenFor(cfg().security.pin))) return res.status(401).end();
+  if (!obs.status.connected) return res.status(409).json({ error: 'OBS no está conectado.' });
+  try {
+    const { imageData } = await obs.call('GetSourceScreenshot', { sourceName: obs.status.currentScene, imageFormat: 'png' });
+    const png = Buffer.from(String(imageData).split(',')[1] || '', 'base64');
+    if (png.length < 1000) throw new Error('OBS no devolvió la imagen.');
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    const name = `EKKO ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}.png`;
+    try { fs.mkdirSync(PHOTO_DIR, { recursive: true }); fs.writeFileSync(path.join(PHOTO_DIR, name), png); } catch (e) { console.error('[EKKO] No se pudo guardar la foto en el computador:', e.message); }
+    res.set({ 'cache-control': 'no-store', 'x-ekko-name': encodeURIComponent(name) }).type('png').send(png);
+  } catch (e) { res.status(500).json({ error: 'No se pudo tomar la foto: ' + e.message }); }
 });
 // imagen vertical para el estado de WhatsApp
 app.get('/api/story.png', async (req, res) => {
@@ -714,6 +737,7 @@ function broadcastState() {
       chat: chatState(),
       bibleOffline: { versions: offlineVersions(), busy: bibleOffline.busy, pct: bibleOffline.pct, error: bibleOffline.error },
       yt: ytState(),
+      update: updateState(),
       verseLinked: verseOnProj(),
       lyricSlides: live.lower?.kind === 'lyric' ? buildSlides({ kind: 'song', ref: live.lower.songId }, projCtx()).map((sl) => ({ text: sl.text, label: sl.label })) : [],
       proj: { data: projectionData(), preview: proj.preview, live: proj.live, hidden: proj.hidden, window: { ...proj.window, open: projectorOpen(), clients: [...projectors].filter((p) => !p.isPreview).length }, screens: proj.screens, mediaError: proj.mediaError, livePayload: renderPayload(projCtx(), 'live'), previewPayload: renderPayload(projCtx(), 'preview'), previewSlides: proj.preview ? slidesSummary(proj.preview.itemId, projCtx()) : [], liveSlides: proj.live ? slidesSummary(proj.live.itemId, projCtx()) : [] },
@@ -953,6 +977,12 @@ const commands = {
   'system.startup': async ({ on }) => { await setStartWithWindows(!!on); await refreshSys(); },
   'system.desktop': async () => { await desktopShortcut(); await refreshSys(); },
   'system.openObs': async () => { const opened = await launchObs(); connectSoon(); await refreshSys(); return { opened }; },
+  'update.check': () => updateCheck(),
+  'update.install': async () => {
+    if (isLive()) throw new Error('Estás en vivo. Actualiza EKKO cuando termine la transmisión.');
+    if (obs.status.recording) throw new Error('OBS está grabando. Actualiza EKKO cuando termine la grabación.');
+    await updateInstall();
+  },
   'system.quit': () => { if (isLive()) throw new Error('Estás en vivo. Termina la transmisión antes de cerrar EKKO.'); setTimeout(() => process.exit(0), 600); },
   'system.restart': () => {
     if (!supervised()) throw new Error('Cierra EKKO y vuelve a abrirlo con el acceso directo.');
@@ -1322,7 +1352,7 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ t: 'auth', ok: false }));
       }
       pinTries.delete(who);
-      role = 'control'; controls.add(ws);
+      role = 'control'; ws.local = local; controls.add(ws);
       ws.send(JSON.stringify({ t: 'auth', ok: true, token: tokenFor(pin), local, build: BUILD }));
       broadcastState();
       return;
@@ -1367,6 +1397,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     if (st.autoOpen && st.screen && !projectorOpen()) openWindow(PORT, st.screen, st.windowed).catch(() => {});
   }, 6000));
   watchScreens(PORT);
+  startUpdateChecks(broadcastState);
   const info = await serverInfo();
   console.log('\n  ███████ ██   ██ ██   ██  ██████ \n  ██      ██  ██  ██  ██  ██    ██\n  █████   █████   █████   ██    ██\n  ██      ██  ██  ██  ██  ██    ██\n  ███████ ██   ██ ██   ██  ██████ \n');
   console.log(`  Panel en este PC:   http://localhost:${PORT}`);

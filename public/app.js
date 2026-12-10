@@ -24,6 +24,7 @@ const I = {
   user: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   title: sv('<path d="M4 6h16M4 12h10M4 18h7"/>'),
   share: sv('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>'),
+  photo: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   image: sv('<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   eyeoff: sv('<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.3A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.7M6.3 6.3C3.9 8 2.5 12 2.5 12S6 19 12 19c1.6 0 3-.4 4.3-1"/>'),
   plus: sv('<path d="M12 5v14M5 12h14"/>'),
@@ -80,7 +81,7 @@ function connect(pin) {
     if (m.t === 'auth' && m.ok && m.build) { if (window.__build && window.__build !== m.build && !document.querySelector('#wizard')) return location.reload(); window.__build = m.build; }
     if (m.t === 'auth') {
       if (!m.ok) { showLogin(m.locked ? `Demasiados intentos. Espera ${m.locked} minuto(s) y vuelve a intentarlo.` : pin ? 'PIN incorrecto' : ''); return; }
-      ls.set('token', m.token);
+      ls.set('token', m.token); window.__local = !!m.local;
       $('#login').classList.add('hidden');
       $('#app').classList.remove('hidden');
     } else if (m.t === 'state') onState(m);
@@ -965,6 +966,7 @@ const Views = {
             <img id="monitor-img" class="hidden" alt=""><span class="pv-tag">Vista previa</span>
             <div class="ph" id="monitor-ph">${o.connected ? 'Cargando la imagen…' : 'Abre el programa OBS en el computador.'}</div>
             <span class="lv-monitor-label">Esto es lo que ve la gente</span>
+            ${o.connected ? photoBtn() : ''}
           </div>
           ${momentBanner()}
       ${clipsBanner()}
@@ -1340,6 +1342,7 @@ const Views = {
         </div>
       </div>
       <div>
+        ${updatePending() ? updateCard() : ''}
         <div class="card">
           <h3>${I.live}Controlar desde el celular</h3>
           <p class="hint keep">Conecta el celular a la <b>misma red Wi-Fi</b> que este computador y escanea el código.</p>
@@ -1359,11 +1362,7 @@ const Views = {
         ${autoCard()}
         ${bibleOfflineCard()}
         ${backupCard()}
-        <div class="card">
-          <h3>Acerca de EKKO</h3>
-          <p class="hint keep">EKKO ${esc(S.meta?.appVersion || '')} · Hecho por <a class="panca strong" href="https://panca.studio" target="_blank" rel="noopener">PANCA STUDIO</a> · <a class="panca" href="https://panca.studio" target="_blank" rel="noopener">panca.studio</a></p>
-          <p class="hint keep" style="margin:0">Programa gratuito y de software libre, bajo la licencia GPL versión 3. Puedes usarlo, compartirlo y modificarlo; si lo compartes modificado, también debe ser libre.</p>
-        </div>
+        ${updatePending() ? '' : updateCard()}
         <div class="card">
           <h3>Configuración inicial</h3>
           <button class="btn" data-act="wizard">${I.wand}Abrir el asistente</button>
@@ -1396,6 +1395,37 @@ function autoCard() {
     ${y.supervised ? '<p class="hint" style="margin:12px 0 0">Si EKKO se cierra por un error, se vuelve a abrir solo.</p>' : '<div class="notice info" style="margin:14px 0 0">EKKO se abrió sin el vigilante. Ábrelo con el acceso directo del escritorio para que se vuelva a abrir solo si algo falla.</div>'}
   </div>`;
 }
+// ================================================================== actualizaciones (Ajustes)
+const updatePending = () => !!(S.update?.available || S.update?.step);
+function updateCard() {
+  const u = S.update || {}, v = esc(S.meta?.appVersion || ''), nv = esc(u.latest || '');
+  const credit = `<p class="hint keep" style="margin:0">Hecho por <a class="panca strong" href="https://panca.studio" target="_blank" rel="noopener">PANCA STUDIO</a> · Programa gratuito y de software libre, bajo la licencia GPL versión 3. Puedes usarlo, compartirlo y modificarlo; si lo compartes modificado, también debe ser libre.</p>`;
+  const err = u.error ? `<p class="yt-last err">${esc(u.error)}</p>` : '';
+  if (u.step) return `<div class="card"><h3>${I.refresh}Actualizando EKKO</h3>
+    <div class="notice info" style="margin:0"><b>${u.step === 'download' ? `Descargando EKKO ${nv}… ${u.pct || 0}%` : `Instalando EKKO ${nv}…`}</b><br>
+    EKKO se cierra y se vuelve a abrir solo en uno o dos minutos. No apagues el computador.</div></div>`;
+  if (u.available) {
+    const live = S.meta?.isLive || S.obs?.recording;
+    const notes = String(u.notes || '').split('\n').filter(Boolean);
+    return `<div class="card"><h3>${I.refresh}Hay una versión nueva de EKKO</h3>
+      <p class="hint keep">Tienes la ${v}. La nueva es la <b>${nv}</b>.</p>
+      ${notes.length ? `<ul class="hint keep" style="margin:0 0 12px;padding-left:20px">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <button class="btn primary" data-act="up-install" ${live ? 'disabled' : ''}>${I.refresh}Actualizar EKKO</button>
+      <p class="hint keep" style="margin:12px 0 0">${live ? 'Podrás actualizar cuando termine la transmisión o la grabación.' : 'Tarda uno o dos minutos. EKKO se cierra y se vuelve a abrir solo. No se borra nada de lo guardado.'}</p>
+      ${err}</div>`;
+  }
+  return `<div class="card"><h3>Acerca de EKKO</h3>
+    <p class="hint keep">EKKO ${v}${u.enabled ? (u.latest ? ' · Estás al día.' : '') : ''}</p>
+    ${credit}
+    ${u.enabled ? `<button class="btn sm ghost" style="margin-top:12px" data-act="up-check">${I.refresh}Buscar versión nueva</button>` : ''}
+    ${err}</div>`;
+}
+Actions['up-check'] = () => run('update.check', {}).then((u) => toast(u?.available ? 'Hay una versión nueva de EKKO.' : 'EKKO está al día.', 'ok')).catch(() => {});
+Actions['up-install'] = async () => {
+  if (!(await confirmBox('Actualizar EKKO', `Se descarga e instala EKKO ${S.update?.latest || ''}. EKKO se cierra y se vuelve a abrir solo en uno o dos minutos. No se borra nada de lo guardado.`, 'Actualizar', false))) return;
+  run('update.install', {}).catch(() => {});
+};
+
 function bibleOfflineCard() {
   const b = S.bibleOffline || { versions: [] };
   const names = S.meta.versionNames || {}, own = new Map((S.meta.ownBibles || []).map((x) => [x.abbr, x]));
@@ -2036,6 +2066,7 @@ Views.simple = function () {
       <img id="monitor-img" class="hidden" alt="">
       <div class="ph" id="monitor-ph">${o.connected ? '' : 'Sin imagen'}</div>
       <span class="lv-monitor-label">Esto ve la gente</span>
+      ${o.connected ? photoBtn() : ''}
     </div>
     ${testSignalBanner(true)}
     ${momentBanner(true)}
@@ -3405,6 +3436,37 @@ function copyText(t) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).catch(() => {});
   const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove();
 }
+
+// ================================================================== foto del momento en alta calidad
+// OBS da la imagen tal como sale al aire, en el tamaño completo (no la de YouTube, que llega comprimida).
+// Se guarda en el computador (Imágenes → EKKO) y en el aparato desde donde se tocó el botón.
+const photoBtn = () => `<button class="lv-photo" data-act="photo" title="Guarda la imagen de este momento en alta calidad" aria-label="Tomar foto en alta calidad">${I.photo}<span>Foto</span></button>`;
+Actions.photo = async (d, btn) => {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.classList.add('busy');
+  try {
+    const r = await fetch('/api/foto.png?token=' + encodeURIComponent(ls.get('token') || ''), { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo tomar la foto.');
+    const name = decodeURIComponent(r.headers.get('x-ekko-name') || 'EKKO.png');
+    const blob = await r.blob();
+    const local = window.__local && !window.EkkoNative;
+    // en este mismo computador ya quedó guardada: no se descarga otra copia
+    if (local) return toast('Foto guardada en el computador: Imágenes → EKKO', 'ok');
+    // en la app EKKO Pastor: a la galería del celular (o, en la app vieja, la lista de compartir)
+    if (window.EkkoNative) {
+      const b64 = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+      if (window.EkkoNative.saveImage) {
+        if (!window.EkkoNative.saveImage(b64, name)) throw new Error('No se pudo guardar en el celular. La foto quedó en el computador.');
+        return toast('Foto guardada en la galería del celular (álbum EKKO) y en el computador.', 'ok');
+      }
+      window.EkkoNative.shareImage(b64, '', name);
+      return toast('Elige dónde guardarla, por ejemplo Fotos. También quedó en el computador.', 'ok');
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast('Foto descargada. También quedó en el computador: Imágenes → EKKO', 'ok');
+  } catch (e) { toast(e.message, 'err'); } finally { btn.disabled = false; btn.classList.remove('busy'); }
+};
 
 // ================================================================== comentarios y peticiones de oración (YouTube)
 let chatFilter = 'all';

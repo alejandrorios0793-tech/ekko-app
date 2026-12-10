@@ -29,6 +29,8 @@ for (const f of ['server', 'public', 'node_modules', 'package.json', 'LEEME.md',
   fs.cpSync(path.join(ROOT, f), path.join(APP, f), { recursive: true, filter: (src) => !/[\\/]\.cache[\\/]?/.test(src) });
 }
 if (PUBLIC) { step('Sin la llave de Google'); fs.rmSync(path.join(APP, 'server', 'google-oauth.json'), { force: true }); }
+// solo el público se actualiza desde GitHub; la copia privada (con la llave de Google) se instala a mano
+if (PUBLIC) fs.writeFileSync(path.join(APP, 'server', 'update.json'), JSON.stringify({ repo: 'alejandrorios0793-tech/ekko-app' }) + '\n');
 
 step(`Node ${process.version} incluido`);
 fs.mkdirSync(path.join(APP, 'runtime'), { recursive: true });
