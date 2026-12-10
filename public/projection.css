@@ -1,0 +1,44 @@
+/* EKKO · ventana de proyección (videoproyector / TV). Ocupa toda la pantalla y se adapta a cualquier proporción. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; }
+body { cursor: none; -webkit-font-smoothing: antialiased; user-select: none; }
+body.preview { cursor: default; }
+#bg, #slides, #black { position: fixed; inset: 0; }
+#bg { z-index: 0; overflow: hidden; }
+#bg > div, #bg > img, #bg > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#bg .dim { background: #000; }
+#bg > .bg-layer { transition: opacity .8s ease; }
+#slides { z-index: 1; }
+#black { z-index: 5; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+body.is-hidden #black { opacity: 1; }
+
+.pslide { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; transition: opacity var(--fade, .45s) ease; }
+.pslide.in { opacity: 1; }
+.pslide.cut { transition: none; }
+.pslide .box { display: flex; flex-direction: column; gap: 2.2vh; width: 100%; height: 100%; padding: var(--m, 6vh) calc(var(--m, 6vh) * 1.4); }
+.pslide .text { white-space: pre-line; line-height: 1.22; font-weight: 600; overflow-wrap: anywhere; }
+.pslide .title { font-weight: 400; line-height: 1.1; }
+.pslide .ref { font-size: .5em; letter-spacing: .04em; font-weight: 600; margin-top: 1.4vh; }
+.pslide .ref small { font-size: .7em; opacity: .75; margin-left: .6em; font-weight: 500; letter-spacing: .12em; }
+.pslide .label { position: absolute; left: 3vh; bottom: 2.5vh; font-size: 1.6vh; letter-spacing: .2em; text-transform: uppercase; opacity: .0; }
+body.preview .pslide .label { opacity: .6; }
+.shadow .text, .shadow .title, .shadow .ref, .shadow .count { text-shadow: 0 .25vh .6vh rgba(0,0,0,.65), 0 0 3vh rgba(0,0,0,.45); }
+.outline .text, .outline .title, .outline .count { -webkit-text-stroke: .12vh rgba(0,0,0,.85); paint-order: stroke fill; }
+.upper .text { text-transform: uppercase; }
+.media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.count { font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.waiting-logo { max-height: 26vh; max-width: 40vw; object-fit: contain; margin-bottom: 3vh; }
+
+/* degradado animado: dos colores que se mueven lentamente, con dos luces suaves (pocos recursos: solo CSS) */
+.anim { position: absolute; inset: 0; background: linear-gradient(125deg, var(--c1), var(--c2), var(--c1)); background-size: 300% 300%; animation: animBg 26s ease-in-out infinite alternate; overflow: hidden; }
+.anim i { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 70%, #fff 30%) 0%, transparent 65%); opacity: .35; }
+.anim i:nth-child(1) { left: -15vmax; top: -20vmax; animation: animBlob 30s ease-in-out infinite alternate; }
+.anim i:nth-child(2) { right: -20vmax; bottom: -25vmax; opacity: .22; animation: animBlob 36s ease-in-out infinite alternate-reverse; }
+@keyframes animBg { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+@keyframes animBlob { to { transform: translate(18vmax, 14vmax) scale(1.15); } }
+/* pase de fotos */
+.ss { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s ease; }
+.ss.on { opacity: 1; }
+/* logo sobre el fondo base */
+.base-logo { align-items: center; justify-content: center; }
+.base-logo img { max-width: 34vw; max-height: 34vh; object-fit: contain; filter: drop-shadow(0 1vh 4vh rgba(0,0,0,.5)); }

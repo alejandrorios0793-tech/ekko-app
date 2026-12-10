@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EKKO · Fondo de composición</title>
+<!-- Fondo de una composición multicámara: lo muestra OBS detrás de las cámaras (1920×1080) -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .bg video { width: 100%; height: 100%; object-fit: cover; }
+  .anim { background-size: 300% 300% !important; animation: drift 24s ease-in-out infinite alternate; }
+  @keyframes drift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+  .dim { position: absolute; inset: 0; background: #000; }
+  .curve { position: absolute; border-radius: 50%; border: 3px solid var(--a); opacity: .2; }
+  /* marco de cada cámara: un poco más grande que el espacio, la cámara queda encima */
+  .slot { position: absolute; border-radius: 6px; box-shadow: 0 0 0 5px var(--a), 0 24px 60px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const id = new URLSearchParams(location.search).get('id');
+let lastKey = '';
+async function draw() {
+  let d;
+  try { d = await (await fetch('/api/layout/' + encodeURIComponent(id), { cache: 'no-store' })).json(); } catch { return; }
+  const key = JSON.stringify(d);
+  if (key === lastKey) return;
+  lastKey = key;
+  const k = window.innerWidth / 1920;
+  const p = d.design?.primary || '#0f172a', a = d.design?.accent || '#4aa8ff';
+  document.documentElement.style.setProperty('--a', a);
+  const b = d.bg || {};
+  let bg = '';
+  if (b.type === 'image' && b.image) bg = `<div class="bg" style="background-image:url('${b.image}')"></div>`;
+  else if (b.type === 'video' && b.video) bg = `<div class="bg"><video src="${b.video}" autoplay muted loop playsinline></video></div>`;
+  else if (b.type === 'color') bg = `<div class="bg" style="background:${b.color1 || p}"></div>`;
+  else if (b.type === 'gradient') bg = `<div class="bg anim" style="background:linear-gradient(${b.angle ?? 135}deg, ${b.color1 || p}, ${b.color2 || '#000'})"></div>`;
+  else bg = `<div class="bg anim" style="background:radial-gradient(120% 120% at 80% 10%, ${p}, #03050b 70%)"></div>
+    <div class="curve" style="width:${1500 * k}px;height:${1500 * k}px;right:${-700 * k}px;top:${-500 * k}px"></div>
+    <div class="curve" style="width:${1700 * k}px;height:${1700 * k}px;right:${-900 * k}px;top:${-420 * k}px;opacity:.1"></div>`;
+  const dim = (b.type === 'image' || b.type === 'video') ? `<div class="dim" style="opacity:${b.dim ?? 0.25}"></div>` : '';
+  const frames = d.frame ? d.rects.map((r) => `<div class="slot" style="left:${r.x * k}px;top:${r.y * k}px;width:${r.w * k}px;height:${r.h * k}px"></div>`).join('') : '';
+  document.getElementById('root').innerHTML = bg + dim + frames;
+}
+draw();
+setInterval(draw, 3000); // los cambios de fondo se ven solos, sin recargar OBS
+</script>
+</body>
+</html>

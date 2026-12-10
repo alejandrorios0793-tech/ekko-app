@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# datos de cada iglesia (configuración, cuentas, videos, fotos)
+data/
+# llaves: nunca se suben (YouTube prohíbe publicarlas en proyectos de código abierto)
+server/google-oauth.json
+tunnel.json
+*.jks
+*.keystore
+.env*
+# imágenes de prueba con fotos de personas
+/historia-*.png
+/miniatura-*.png
+dist-*.log

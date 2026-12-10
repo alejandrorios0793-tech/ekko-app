@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EKKO · Miniatura</title>
+<!-- Miniatura automática para YouTube (1280×720): EKKO la fotografía con el navegador y la sube -->
+<link id="font-link" rel="stylesheet" href="">
+<style>
+  :root { --p: #0f172a; --a: #f5b301; --t: #ffffff; --tf: 'Montserrat'; --f: 'Montserrat'; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #000; }
+  body { position: relative; color: var(--t); font-family: var(--f), system-ui, sans-serif; }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.55) 45%, rgba(0,0,0,.05) 100%); }
+  .curve { position: absolute; right: -160px; top: -120px; width: 760px; height: 960px; border-radius: 50%; border: 3px solid var(--a); opacity: .35; }
+  .curve.two { right: -260px; top: -40px; opacity: .18; }
+  .box { position: absolute; left: 84px; right: 300px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .live { align-self: flex-start; display: inline-flex; align-items: center; gap: 12px; padding: 10px 22px 10px 18px; border-radius: 999px; background: #e3252b; font-weight: 800; font-size: 26px; letter-spacing: .14em; }
+  .live i { width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  h1 { font-family: var(--tf), var(--f), sans-serif; font-weight: 800; line-height: 1.04; letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 6px 30px rgba(0,0,0,.45); }
+  .who { font-size: 34px; font-weight: 600; opacity: .92; }
+  .who b { color: var(--a); font-weight: 800; }
+  .bar { width: 120px; height: 8px; border-radius: 8px; background: var(--a); }
+  .foot { position: absolute; left: 84px; bottom: 54px; display: flex; align-items: center; gap: 18px; font-size: 26px; font-weight: 700; opacity: .9; }
+  .foot img { height: 64px; width: auto; }
+  .logo-big { position: absolute; right: 80px; top: 50%; transform: translateY(-50%); max-width: 240px; max-height: 240px; filter: drop-shadow(0 10px 30px rgba(0,0,0,.5)); }
+  /* con foto del predicador: los textos quedan igual; la foto va a la derecha (donde iba el logo grande)
+     y el logo pasa pequeño abajo, junto al nombre de la iglesia */
+  .person { position: absolute; right: 0; bottom: 0; }
+  /* PNG sin fondo: encima, nítida, sin degradado. El tamaño lo pone el script (lo más alto que quepa) */
+  .person.cutout { object-fit: cover; object-position: 30% top; filter: drop-shadow(0 18px 40px rgba(0,0,0,.55)); }
+  /* foto con fondo (JPG): se funde con la miniatura por la izquierda y por abajo */
+  .person.framed { height: 100%; width: 46%; object-fit: cover; object-position: top center; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(0deg, transparent 0%, #000 22%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(0deg, transparent 0%, #000 22%); mask-composite: intersect; }
+  .has-photo .box { right: 650px; }
+  .has-photo .who { white-space: nowrap; }
+  .has-photo .logo-big { display: none; }
+</style>
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<div class="shade"></div>
+<div class="curve"></div><div class="curve two"></div>
+<div class="box">
+  <span class="live"><i></i>EN VIVO</span>
+  <h1 id="title"></h1>
+  <div class="bar"></div>
+  <div class="who" id="who"></div>
+</div>
+<div class="foot" id="foot"></div>
+<img class="person" id="person" alt="" hidden>
+<img class="logo-big" id="logo" alt="" hidden>
+<script>
+(async () => {
+  const d = await (await fetch('/api/thumb.json')).json();
+  const r = document.documentElement.style;
+  r.setProperty('--p', d.primary); r.setProperty('--a', d.accent); r.setProperty('--t', d.text);
+  r.setProperty('--tf', `'${d.titleFont}'`); r.setProperty('--f', `'${d.font}'`);
+  const fams = [...new Set([d.titleFont, d.font])].map((f) => 'family=' + encodeURIComponent(f) + ':wght@500;600;700;800').join('&');
+  document.getElementById('font-link').href = 'https://fonts.googleapis.com/css2?' + fams + '&display=block';
+  const bg = document.getElementById('bg');
+  bg.style.background = d.image ? `url("${d.image}") center/cover` : `radial-gradient(120% 120% at 85% 20%, ${d.primary}, #02040a 70%)`;
+  const t = document.getElementById('title');
+  t.textContent = d.title;
+  // el título más largo, más pequeño
+  t.style.fontSize = (d.title.length > 60 ? 64 : d.title.length > 38 ? 78 : 96) + 'px';
+  document.getElementById('who').innerHTML = [d.preacher ? `<b>${esc(d.preacher)}</b>` : '', esc(d.date)].filter(Boolean).join(' · ');
+  document.getElementById('foot').innerHTML = d.title === d.church ? '' : esc(d.church);
+  if (d.photo) {
+    // PNG con fondo transparente = recorte (va "parado" sobre el fondo); si tiene fondo, se funde por el borde
+    const p = document.getElementById('person');
+    await new Promise((ok) => { p.onload = ok; p.onerror = ok; p.src = d.photo; });
+    if (p.naturalWidth) {
+      const cut = transparent(p); if (cut) { const t = trimmed(p); if (t) await new Promise((ok) => { p.onload = ok; p.onerror = ok; p.src = t; }); } p.classList.add(cut ? 'cutout' : 'framed');
+      p.hidden = false;
+      document.body.classList.add('has-photo');
+      if (cut) {
+        // lo más alto posible sin tapar el título; si son dos personas (foto ancha) se recorta un poco de los lados
+        const ar = p.naturalWidth / p.naturalHeight, room = 640;
+        const h = Math.min(720 * 0.96, Math.max(720 * 0.8, room / ar));
+        p.style.height = h + 'px'; p.style.width = Math.min(room, h * ar) + 'px';
+      }
+    }
+  }
+  const photo = document.body.classList.contains('has-photo');
+  if (d.logo && photo) document.getElementById('foot').innerHTML = `<img src="${esc(d.logo)}" alt="">${d.title === d.church ? '' : esc(d.church)}`;
+  else if (d.logo) { const l = document.getElementById('logo'); l.src = d.logo; l.hidden = false; }
+  // con foto el título tiene menos ancho: se achica solo lo necesario para que no pase de 3 líneas
+  if (photo) {
+    await document.fonts.ready;
+    let fs = parseFloat(t.style.fontSize); while (fs > 56 && t.scrollHeight > fs * 1.04 * 3 + 4) { fs -= 4; t.style.fontSize = fs + 'px'; }
+    // predicador y fecha en una sola línea
+    const w = document.getElementById('who'); let ws = 34; while (ws > 22 && w.scrollWidth > w.clientWidth) { ws -= 2; w.style.fontSize = ws + 'px'; }
+  }
+  await document.fonts.ready;
+  document.body.dataset.ready = '1';
+  // ¿la foto tiene partes transparentes? (se miran las esquinas y los bordes)
+  // PNG sin fondo: se le quita el borde transparente, para que las personas ocupen todo el alto
+  function trimmed(img) {
+    try {
+      const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data; let t = h, l = w, r = -1, b = -1;
+      for (let y = 0; y < h; y += 2) for (let i = 0; i < w; i += 2) if (d[(y * w + i) * 4 + 3] > 24) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i; }
+      if (r < 0) return null;
+      const o = document.createElement('canvas'); o.width = r - l + 2; o.height = b - t + 2;
+      o.getContext('2d').drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+      return o.toDataURL('image/png');
+    } catch { return null; }
+  }
+  function transparent(img) {
+    try {
+      const c = document.createElement('canvas'); const w = c.width = 64, h = c.height = 64;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; let clear = 0, n = 0;
+      for (let i = 0; i < w; i++) for (const j of [0, 1, h - 2, h - 1]) { n++; if (d[(j * w + i) * 4 + 3] < 40) clear++; }
+      for (let j = 0; j < h; j++) for (const i of [0, 1, w - 2, w - 1]) { n++; if (d[(j * w + i) * 4 + 3] < 40) clear++; }
+      return clear / n > 0.3;
+    } catch { return false; }
+  }
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+})();
+</script>
+</body>
+</html>

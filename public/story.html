@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EKKO · Historia</title>
+<!-- Imagen vertical para el estado de WhatsApp (1080×1920): mismo estilo que la miniatura de YouTube -->
+<link id="font-link" rel="stylesheet" href="">
+<style>
+  :root { --p: #0f172a; --a: #f5b301; --t: #ffffff; --tf: 'Montserrat'; --f: 'Montserrat'; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  body { position: relative; color: var(--t); font-family: var(--f), system-ui, sans-serif; }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.35) 40%, rgba(0,0,0,.25) 60%, rgba(0,0,0,.85) 100%); }
+  .curve { position: absolute; left: 50%; top: 760px; width: 1500px; height: 1500px; margin-left: -750px; border-radius: 50%; border: 4px solid var(--a); opacity: .3; }
+  .curve.two { top: 860px; opacity: .15; }
+  /* arriba: logo, EN VIVO, título y predicador */
+  .top { position: absolute; left: 90px; right: 90px; top: 150px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 30px; }
+  .logo { max-width: 170px; max-height: 170px; filter: drop-shadow(0 10px 30px rgba(0,0,0,.5)); }
+  .live { display: inline-flex; align-items: center; gap: 14px; padding: 14px 32px 14px 26px; border-radius: 999px; background: #e3252b; font-weight: 800; font-size: 36px; letter-spacing: .14em; }
+  .live i { width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  h1 { font-family: var(--tf), var(--f), sans-serif; font-weight: 800; line-height: 1.04; letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 6px 30px rgba(0,0,0,.45); }
+  .bar { width: 140px; height: 10px; border-radius: 10px; background: var(--a); }
+  .who { font-size: 44px; font-weight: 600; opacity: .92; }
+  .who b { color: var(--a); font-weight: 800; }
+  .church { font-size: 34px; font-weight: 700; opacity: .8; }
+  /* foto del predicador: parada sobre el pie de la imagen */
+  .person { position: absolute; left: 50%; transform: translateX(-50%); bottom: 330px; max-width: 92%; height: 900px; object-fit: contain; object-position: bottom center; }
+  .person.cutout { filter: drop-shadow(0 18px 40px rgba(0,0,0,.55)); -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
+  .person.framed { width: 900px; object-fit: cover; object-position: top center; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%); mask-composite: intersect; }
+  /* sin foto del predicador: el logo grande en el centro (y no arriba) */
+  .logo-big { position: absolute; left: 50%; top: 1170px; transform: translate(-50%, -50%); max-width: 560px; max-height: 560px; filter: drop-shadow(0 20px 50px rgba(0,0,0,.55)); }
+  /* abajo: invitación a tocar el enlace (WhatsApp pone el enlace debajo de la imagen) */
+  .foot { position: absolute; left: 90px; right: 90px; bottom: 150px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .watch { display: inline-flex; align-items: center; gap: 16px; padding: 22px 40px; border-radius: 26px 36px 26px 36px; background: var(--a); color: var(--on-a, #111); font-size: 40px; font-weight: 800; }
+  .watch svg { width: 40px; height: 40px; }
+  .url { font-size: 30px; font-weight: 600; opacity: .85; }
+</style>
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<div class="shade"></div>
+<div class="curve"></div><div class="curve two"></div>
+<img class="person" id="person" alt="" hidden>
+<img class="logo-big" id="logo-big" alt="" hidden>
+<div class="top">
+  <img class="logo" id="logo" alt="" hidden>
+  <span class="live"><i></i>EN VIVO</span>
+  <h1 id="title"></h1>
+  <div class="bar"></div>
+  <div class="who" id="who"></div>
+  <div class="church" id="church"></div>
+</div>
+<div class="foot">
+  <span class="watch"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Míralo ahora</span>
+  <span class="url" id="url"></span>
+</div>
+<script>
+(async () => {
+  const d = await (await fetch('/api/thumb.json')).json();
+  const r = document.documentElement.style;
+  r.setProperty('--p', d.primary); r.setProperty('--a', d.accent); r.setProperty('--t', d.text);
+  r.setProperty('--on-a', dark(d.accent) ? '#fff' : '#111');
+  r.setProperty('--tf', `'${d.titleFont}'`); r.setProperty('--f', `'${d.font}'`);
+  const fams = [...new Set([d.titleFont, d.font])].map((f) => 'family=' + encodeURIComponent(f) + ':wght@500;600;700;800').join('&');
+  document.getElementById('font-link').href = 'https://fonts.googleapis.com/css2?' + fams + '&display=block';
+  document.getElementById('bg').style.background = d.image ? `url("${d.image}") center/cover` : `radial-gradient(120% 90% at 50% 30%, ${d.primary}, #02040a 75%)`;
+  const t = document.getElementById('title');
+  t.textContent = d.title;
+  t.style.fontSize = (d.title.length > 60 ? 76 : d.title.length > 34 ? 92 : 116) + 'px';
+  document.getElementById('who').innerHTML = [d.preacher ? `<b>${esc(d.preacher)}</b>` : '', esc(d.date)].filter(Boolean).join(' · ');
+  document.getElementById('church').textContent = d.title === d.church ? '' : d.church;
+  // solo el enlace corto del en vivo (youtu.be/…); el del canal es largo y feo, y WhatsApp igual lo pone abajo
+  document.getElementById('url').textContent = /youtu\.be\//.test(d.link || '') ? d.link.replace(/^https?:\/\//, '') : '';
+  let photo = false;
+  if (d.photo) {
+    const p = document.getElementById('person');
+    await new Promise((ok) => { p.onload = ok; p.onerror = ok; p.src = d.photo; });
+    if (p.naturalWidth) { const cut = transparent(p); if (cut) { const t = trimmed(p); if (t) await new Promise((ok) => { p.onload = ok; p.onerror = ok; p.src = t; }); } p.classList.add(cut ? 'cutout' : 'framed'); p.hidden = false; photo = true; }
+  }
+  // con foto: logo pequeño arriba; sin foto: logo grande en el centro
+  if (d.logo) { const l = document.getElementById(photo ? 'logo' : 'logo-big'); l.src = d.logo; l.hidden = false; }
+  await document.fonts.ready;
+  document.body.dataset.ready = '1';
+  // PNG sin fondo: se le quita el borde transparente, para que las personas ocupen todo el alto
+  function trimmed(img) {
+    try {
+      const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data; let t = h, l = w, r = -1, b = -1;
+      for (let y = 0; y < h; y += 2) for (let i = 0; i < w; i += 2) if (d[(y * w + i) * 4 + 3] > 24) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i; }
+      if (r < 0) return null;
+      const o = document.createElement('canvas'); o.width = r - l + 2; o.height = b - t + 2;
+      o.getContext('2d').drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+      return o.toDataURL('image/png');
+    } catch { return null; }
+  }
+  function transparent(img) {
+    try {
+      const c = document.createElement('canvas'); const w = c.width = 64, h = c.height = 64;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; let clear = 0, n = 0;
+      for (let i = 0; i < w; i++) for (const j of [0, 1, h - 2, h - 1]) { n++; if (d[(j * w + i) * 4 + 3] < 40) clear++; }
+      for (let j = 0; j < h; j++) for (const i of [0, 1, w - 2, w - 1]) { n++; if (d[(j * w + i) * 4 + 3] < 40) clear++; }
+      return clear / n > 0.3;
+    } catch { return false; }
+  }
+  // ¿el color es oscuro? (para escribir encima en blanco o en negro)
+  function dark(hex) { const m = String(hex || '').match(/^#?([0-9a-f]{6})$/i); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 140; }
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+})();
+</script>
+</body>
+</html>
